@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin Panel - JB Gadget</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.1/css/all.min.css">
+<style>
+body { margin:0; font-family:Poppins,sans-serif; background:url('gg.jpg') no-repeat center center fixed; background-size:cover; }
+.navbar { background:linear-gradient(90deg,rgb(20,83,220),rgb(0,60,160)); color:white; padding:15px 30px; display:flex; justify-content:space-between; align-items:center; }
+.logo{ font-size:32px; font-weight:700; }
+.nav-right{ display:flex; gap:20px; }
+.logout-btn,.settings-btn{ background:none; border:none; font-size:26px; color:white; cursor:pointer; }
+.table-container{ width:90%; margin:30px auto; background:rgba(255,255,255,0.92); padding:20px; border-radius:10px; box-shadow:0 4px 10px rgba(0,0,0,0.2); margin-bottom:40px; }
+table{ width:100%; border-collapse:collapse; }
+th,td{ border-bottom:1px solid #ddd; text-align:center; padding:10px; }
+th{ background: rgb(20,83,220); color:white; }
+tr:hover{ background:#f5f5f5; }
+input.stock-input{ width:60px; text-align:center; border-radius:6px; padding:4px; border:1px solid #ccc; }
+.clear-btn,.save-stock{ background: rgb(20,83,220); color:white; border:none; border-radius:6px; padding:8px 15px; cursor:pointer; margin-top:10px; }
+.modal{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,0.45);z-index:9999}
+.card{background:#fff;padding:20px;border-radius:12px;width:92%;max-width:420px;box-shadow:0 12px 36px rgba(0,0,0,0.18)}
+.card h3{margin:0 0 8px;color:rgb(20,83,220);font-size:18px;text-align:center}
+.card input[type="password"]{width:100%;padding:10px;border-radius:8px;border:1px solid #ccc;margin:6px 0}
+.card .btn{display:block;margin-top:14px;padding:12px;border-radius:10px;border:none;background:rgb(20,83,220);color:#fff;cursor:pointer;font-weight:700;width:100%}
+</style>
+</head>
+<body>
+<div class="navbar">
+  <div class="logo">JB Gadget Admin</div>
+  <div class="nav-right">
+    <button class="settings-btn" onclick="openSettings()"><i class="fas fa-cog"></i></button>
+    <button class="logout-btn" onclick="logout()">Log out</button>
+  </div>
+</div>
+
+<!-- Order Progress -->
+<div class="table-container">
+  <h3>Order Progress</h3>
+  <table id="orderProgressTable">
+    <thead>
+      <tr>
+        <th>Item</th><th>Price</th><th>Name</th><th>Phone</th><th>Address</th><th>Payment</th><th>Date</th><th>Status</th><th>Action</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+  <center><button class="clear-btn" onclick="clearProgressOrders()">Clear Order Progress</button></center>
+</div>
+
+<!-- Order History -->
+<div class="table-container">
+  <h3>Order History</h3>
+  <table id="orderHistoryTable">
+    <thead>
+      <tr>
+        <th>Item</th><th>Price</th><th>Name</th><th>Phone</th><th>Address</th><th>Payment</th><th>Date</th><th>Status</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+  <center><button class="clear-btn" onclick="clearHistoryOrders()">Clear Order History</button></center>
+</div>
+
+<!-- Stock Management -->
+<div class="table-container">
+  <h3>Stock Management</h3>
+  <table id="stockTable">
+    <thead>
+      <tr>
+        <th>Phone</th>
+        <th>128GB</th>
+        <th>256GB</th>
+        <th>512GB</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+  <center><button class="save-stock" onclick="saveStock()">Save Stock Changes</button></center>
+</div>
+
+<div id="settingsModal" class="modal">
+  <div class="card">
+    <h3>Change Admin Password</h3>
+    <input type="password" id="oldPass" placeholder="Old Password">
+    <input type="password" id="newPass" placeholder="New Password">
+    <button class="btn" onclick="changePassword()">Change Password</button>
+    <button class="btn" style="background:#ccc;color:#111;margin-top:6px;" onclick="closeSettings()">Cancel</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  if(sessionStorage.getItem("adminLoggedIn")!=="1") window.location.href="admin-login.html";
+  const phones = ['iPhone 11 Pro Max','iPhone 12 Pro Max','iPhone 13','iPhone 13 Pro Max','iPhone 14','iPhone 15 Pro Max','iPhone 16','iPhone 17 Pro Max'];
+
+  // ===== PER-USER ORDERS =====
+  function getAllProgressOrders() {
+    let allOrders = [];
+    for (let key in localStorage) {
+      if (key.startsWith("orderProgress_")) {
+        const userOrders = JSON.parse(localStorage.getItem(key)||"[]");
+        const user = key.split("_")[1];
+        userOrders.forEach(o => { allOrders.push({...o, user}); });
+      }
+    }
+    return allOrders;
+  }
+
+  function getAllHistoryOrders() {
+    let allOrders = [];
+    for (let key in localStorage) {
+      if (key.startsWith("orderHistory_")) {
+        const userOrders = JSON.parse(localStorage.getItem(key)||"[]");
+        const user = key.split("_")[1];
+        userOrders.forEach(o => { allOrders.push({...o, user}); });
+      }
+    }
+    return allOrders;
+  }
+
+  // Render Progress Orders
+  const tbodyProgress = document.querySelector("#orderProgressTable tbody");
+  let progressOrders = getAllProgressOrders();
+  if(progressOrders.length===0){ tbodyProgress.innerHTML="<tr><td colspan='9'>No orders yet.</td></tr>"; }
+  else{
+    progressOrders.forEach((o,i)=>{
+      const row=document.createElement("tr");
+      row.innerHTML=`<td>${o.name || o.item}</td><td>$${o.price}</td><td>${o.customer||o.name||''}</td>
+      <td>${o.phone||''}</td><td>${o.address||''}</td><td>${o.payment||''}</td><td>${o.date||''}</td>
+      <td>${o.status||'Pending'}</td>
+      <td><button onclick="markCompleted(${i})">Mark Completed</button></td>`;
+      tbodyProgress.appendChild(row);
+    });
+  }
+
+  // Render History Orders
+  const tbodyHistory = document.querySelector("#orderHistoryTable tbody");
+  let historyOrders = getAllHistoryOrders();
+  function renderHistory(){
+    tbodyHistory.innerHTML="";
+    if(historyOrders.length===0){ tbodyHistory.innerHTML="<tr><td colspan='8'>No completed orders yet.</td></tr>"; }
+    else{
+      historyOrders.forEach(o=>{
+        const row=document.createElement("tr");
+        row.innerHTML=`<td>${o.name || o.item}</td><td>$${o.price}</td><td>${o.customer||o.name||''}</td>
+        <td>${o.phone||''}</td><td>${o.address||''}</td><td>${o.payment||''}</td><td>${o.date||''}</td>
+        <td>${o.status}</td>`;
+        tbodyHistory.appendChild(row);
+      });
+    }
+  }
+  renderHistory();
+
+  // Mark Completed
+  window.markCompleted = (index)=>{
+    if(index>=progressOrders.length) return;
+    let order = progressOrders[index];
+    order.status = 'Completed';
+
+    // Remove from user's progress
+    let userKey = order.user;
+    let progressKey = "orderProgress_" + userKey;
+    let userProgress = JSON.parse(localStorage.getItem(progressKey)||"[]");
+    userProgress = userProgress.filter(o=>!(o.name===order.name && o.date===order.date && o.color===order.color && o.storage===order.storage));
+    localStorage.setItem(progressKey, JSON.stringify(userProgress));
+
+    // Add to user's history
+    let historyKey = "orderHistory_" + userKey;
+    let userHistory = JSON.parse(localStorage.getItem(historyKey)||"[]");
+    userHistory.push(order);
+    localStorage.setItem(historyKey, JSON.stringify(userHistory));
+
+    // Update historyOrders array
+    historyOrders.push(order);
+
+    // Refresh tables
+    tbodyProgress.innerHTML=""; progressOrders = getAllProgressOrders();
+    if(progressOrders.length===0){ tbodyProgress.innerHTML="<tr><td colspan='9'>No orders yet.</td></tr>"; }
+    else{
+      progressOrders.forEach((o,i)=>{
+        const row=document.createElement("tr");
+        row.innerHTML=`<td>${o.name || o.item}</td><td>$${o.price}</td><td>${o.customer||o.name||''}</td>
+        <td>${o.phone||''}</td><td>${o.address||''}</td><td>${o.payment||''}</td><td>${o.date||''}</td>
+        <td>${o.status||'Pending'}</td>
+        <td><button onclick="markCompleted(${i})">Mark Completed</button></td>`;
+        tbodyProgress.appendChild(row);
+      });
+    }
+
+    renderHistory();
+  }
+
+  // Clear Orders
+  window.clearProgressOrders = ()=>{
+    if(confirm("Clear all Order Progress for all users?")){
+      for(let key in localStorage){
+        if(key.startsWith("orderProgress_")){
+          localStorage.removeItem(key);
+        }
+      }
+      location.reload();
+    }
+  }
+  window.clearHistoryOrders = ()=>{
+    if(confirm("Clear all Order History for all users?")){
+      for(let key in localStorage){
+        if(key.startsWith("orderHistory_")){
+          localStorage.removeItem(key);
+        }
+      }
+      location.reload();
+    }
+  }
+
+  // ===== STOCK MANAGEMENT =====
+  let stock = JSON.parse(localStorage.getItem("stock")||"{}");
+  phones.forEach(p=>{ if(!stock[p]) stock[p]={"128GB":0,"256GB":0,"512GB":0}; });
+  localStorage.setItem("stock",JSON.stringify(stock));
+
+  const tbodyStock=document.querySelector("#stockTable tbody");
+  function renderStock(){
+    tbodyStock.innerHTML="";
+    phones.forEach(p=>{
+      const s=stock[p];
+      const row=document.createElement("tr");
+      row.innerHTML=`<td>${p}</td>
+        <td><input type="number" min="0" class="stock-input" id="s128${p}" value="${s['128GB']}"></td>
+        <td><input type="number" min="0" class="stock-input" id="s256${p}" value="${s['256GB']}"></td>
+        <td><input type="number" min="0" class="stock-input" id="s512${p}" value="${s['512GB']}"></td>`;
+      tbodyStock.appendChild(row);
+    });
+  }
+  renderStock();
+
+  window.saveStock=()=>{ 
+    phones.forEach(p=>{
+      stock[p]={"128GB":parseInt(document.getElementById("s128"+p).value)||0,
+                "256GB":parseInt(document.getElementById("s256"+p).value)||0,
+                "512GB":parseInt(document.getElementById("s512"+p).value)||0};
+    }); 
+    localStorage.setItem("stock",JSON.stringify(stock)); 
+    alert("Stock updated!"); 
+    renderStock(); 
+  }
+
+  // ===== LOGOUT & SETTINGS =====
+  window.logout=()=>{ sessionStorage.removeItem("adminLoggedIn"); window.location.href="admin-login.html"; }
+  const settingsModal=document.getElementById("settingsModal");
+  window.openSettings=()=>{ settingsModal.style.display='flex'; }
+  window.closeSettings=()=>{ settingsModal.style.display='none'; }
+
+  if(!localStorage.getItem('adminPassword')) localStorage.setItem('adminPassword','admin1');
+  window.changePassword=()=>{
+    const oldPass=document.getElementById("oldPass").value.trim();
+    const newPass=document.getElementById("newPass").value.trim();
+    if(!oldPass||!newPass){ alert('Fill both fields'); return; }
+    if(oldPass!==localStorage.getItem('adminPassword')){ alert('Old password incorrect'); return; }
+    localStorage.setItem('adminPassword',newPass);
+    alert('Password changed successfully!');
+    document.getElementById("oldPass").value=''; document.getElementById("newPass").value='';
+    closeSettings();
+  }
+
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JB Gadget Shop</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.1/css/all.min.css">
+<style>
+body{margin:0;font-family:Calibri,sans-serif;background:url("gg.jpg") no-repeat center center fixed;background-size:cover;}
+.navbar{background:linear-gradient(90deg,rgb(20,83,220),rgb(0,60,160));padding:15px 30px;display:flex;justify-content:space-between;align-items:center;}
+.logo{font-size:32px;font-weight:700;color:white;}
+.nav-right{display:flex;align-items:center;gap:20px;}
+.cart-btn,.settings-btn{background:none;border:none;font-size:26px;color:white;cursor:pointer;}
+.gallery{display:flex;flex-wrap:wrap;justify-content:center;gap:30px;padding:40px 0;}
+.content{width:420px;background:white;border-radius:15px;overflow:hidden;box-shadow:0 6px 16px rgba(0,0,0,0.20);transition:0.25s;}
+.content img{width:100%;height:230px;object-fit:contain;background:#f5f5f5;}
+.info{padding:15px;display:flex;flex-direction:column;justify-content:space-between;}
+.info h3{margin:0;color:rgb(20,83,220);}
+.info h6{margin:5px 0 10px;font-size:18px;}
+.specs{background:white;padding:10px;font-size:14px;border:1px solid #ddd;border-radius:8px;margin-bottom:10px;}
+.field{margin:7px 0;}
+label{font-size:13px;margin-bottom:4px;display:block;}
+select, input{width:100%;padding:7px;border-radius:6px;}
+.btn-row{display:flex;gap:10px;margin-top:10px;}
+.add-btn{background:orange;color:white;font-weight:bold;border:none;padding:8px;border-radius:6px;cursor:pointer;width:50%;opacity:0.5;}
+.buy-btn{background:rgb(20,83,220);color:white;font-weight:bold;border:none;padding:8px;border-radius:6px;cursor:pointer;width:50%;opacity:0.5;}
+.modal{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,0.45);z-index:9999;}
+.card{background:#fff;padding:20px;border-radius:12px;width:95%;max-width:500px;box-shadow:0 12px 36px rgba(0,0,0,0.18);}
+.card h3{margin:0 0 10px;color:rgb(20,83,220);font-size:20px;text-align:center;}
+.card button{display:block;margin:10px 0;padding:10px;border-radius:8px;border:none;background:rgb(20,83,220);color:white;font-weight:700;width:100%;cursor:pointer;}
+.card input{width:100%;padding:8px;border-radius:6px;border:1px solid #ccc;margin:6px 0;}
+.card .cancel{background:#ccc;color:#111;}
+.orders-table{border-collapse:collapse;margin-top:10px;width:100%;min-width:800px;}
+.orders-table th, .orders-table td{border:1px solid #ddd;padding:6px;text-align:center;font-size:13px;}
+.orders-table th{background:rgb(20,83,220);color:white;}
+.complete-btn{background:green;color:white;padding:4px 8px;border:none;border-radius:5px;cursor:pointer;}
+</style>
+</head>
+<body>
+
+<nav class="navbar">
+  <div class="logo">JB Gadget Shop</div>
+  <div class="nav-right">
+    <button class="settings-btn" onclick="openSettings()"><i class="fas fa-cog"></i></button>
+    <button class="cart-btn" onclick="window.location.href='cart.html'"><i class="fas fa-shopping-cart"></i></button>
+  </div>
+</nav>
+
+<div class="gallery" id="gallery"></div>
+
+<!-- Settings Modal -->
+<div id="settingsModal" class="modal">
+  <div class="card">
+    <h3>Settings</h3>
+    <div id="mainSettingsButtons">
+      <button onclick="viewOrderProgress();closeMainSettings();">Order Progress</button>
+      <button onclick="viewOrderHistory();closeMainSettings();">Order History</button>
+      <button onclick="showChangePassword()">Change Password</button>
+      <button class="cancel" onclick="logout()">Logout</button>
+    </div>
+
+    <div id="changePasswordSection" style="display:none;">
+      <h4 style="text-align:center;color:rgb(20,83,220);margin-bottom:10px;">Change Password</h4>
+      <input type="password" id="oldPass" placeholder="Old Password">
+      <input type="password" id="newPass" placeholder="New Password">
+      <button id="changePassBtn" onclick="changePassword()" disabled>Change Password</button>
+      <button class="cancel" onclick="closeSettings()">Cancel</button>
+    </div>
+
+    <div id="ordersSection" style="display:none;">
+      <h4 style="text-align:center;color:rgb(20,83,220);margin-bottom:10px;" id="ordersTitle"></h4>
+      <div style="overflow-x:auto; max-width:100%; max-height:400px;">
+        <table class="orders-table">
+          <thead>
+            <tr>
+              <th>Item</th><th>Price</th><th>Color</th><th>Storage</th><th>Name</th><th>Phone</th><th>Address</th><th>Payment</th><th>Date</th><th>Status</th><th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="ordersBody"></tbody>
+        </table>
+      </div>
+      <button class="cancel" onclick="closeSettings()">Back</button>
+    </div>
+
+  </div>
+</div>
+
+<script>
+// Logged-in user
+let userLoggedIn = JSON.parse(sessionStorage.getItem('loggedInUser') || 'null');
+if(!userLoggedIn){ alert("You must be logged in!"); window.location.href="login.html"; }
+const userKey = userLoggedIn.email || userLoggedIn.name;
+
+// Phones data
+const phones=[ 
+  {name:"iPhone 11 Pro Max",price:329,image:"4.png",specs:"6.5” Super Retina XDR<br>A13 Bionic Chip<br>12MP Triple Camera<br>4GB RAM"},
+  {name:"iPhone 12 Pro Max",price:525,image:"3.jpg",specs:"6.7\" Super Retina XDR<br>A14 Bionic Chip<br>12MP Triple Camera<br>6GB RAM"},
+  {name:"iPhone 13",price:500,image:"tt.jpg",specs:"6.1\" Super Retina XDR<br>A15 Bionic Chip<br>12MP Dual Camera"},
+  {name:"iPhone 13 Pro Max",price:689,image:"2.webp",specs:"6.7” ProMotion 120Hz<br>A15 Bionic Chip<br>12MP Triple Camera"},
+  {name:"iPhone 14",price:750,image:"tt.jpg",specs:"6.1” Super Retina XDR<br>A15 Bionic (Enhanced)<br>12MP Dual Camera"},
+  {name:"iPhone 15 Pro Max",price:850,image:"rr.webp",specs:"6.1” Super Retina XDR<br>A16 Bionic Chip<br>USB-C Port<br>48MP Main Camera"},
+  {name:"iPhone 16",price:900,image:"e.webp",specs:"6.3” Super Retina XDR<br>A18 Chip<br>Enhanced Battery<br>48MP Dual Camera"},
+  {name:"iPhone 17 Pro Max",price:1050,image:"1.webp",specs:"6.3” 120Hz ProMotion<br>A19 Bionic Chip<br>Titanium Finish<br>48MP Triple Camera"}
+];
+
+// Stock per user
+let stock = JSON.parse(localStorage.getItem("stock")||"{}");
+phones.forEach(p=>{if(!stock[p.name]) stock[p.name]={"128GB":0,"256GB":0,"512GB":0};});
+localStorage.setItem("stock",JSON.stringify(stock));
+
+// User cart
+let cart = JSON.parse(localStorage.getItem("cart_" + userKey) || '[]');
+
+const gallery=document.getElementById('gallery');
+
+// Get completed orders from admin history
+let allCompletedOrders = [];
+for (let key in localStorage) {
+    if(key.startsWith("orderHistory_")){
+        allCompletedOrders = allCompletedOrders.concat(JSON.parse(localStorage.getItem(key)||"[]").map(o=>o.name + '_' + o.color + '_' + o.storage));
+    }
+}
+
+// Render gallery
+phones.forEach((p,i)=>{
+  const s=stock[p.name];
+  const div=document.createElement('div'); div.className='content';
+  
+  const isCompleted = ["128GB","256GB","512GB"].some(size=>{
+      return allCompletedOrders.includes(p.name + "_Red_" + size) || 
+             allCompletedOrders.includes(p.name + "_Blue_" + size) || 
+             allCompletedOrders.includes(p.name + "_Black_" + size) || 
+             allCompletedOrders.includes(p.name + "_White_" + size);
+  });
+  
+  div.innerHTML=`
+  <img src="${p.image}" alt="${p.name}">
+  <div class="info">
+    <h3>${p.name}</h3>
+    <h6>$${p.price}</h6>
+    <div class="specs">${p.specs}</div>
+    <div class="field"><label>Color</label>
+      <select id="color${i}" onchange="checkSelections(${i})">
+        <option value="" disabled selected>Select color</option>
+        <option>Red</option><option>Blue</option><option>Black</option><option>White</option>
+      </select>
+    </div>
+    <div class="field"><label>Storage</label>
+      <select id="storage${i}" onchange="checkSelections(${i})">
+        <option value="" disabled selected>Select storage</option>
+        ${s["128GB"]>0?`<option value="128GB">128GB (${s['128GB']})</option>`:""}
+        ${s["256GB"]>0?`<option value="256GB">256GB (${s['256GB']})</option>`:""}
+        ${s["512GB"]>0?`<option value="512GB">512GB (${s['512GB']})</option>`:""}
+      </select>
+    </div>
+    <div class="btn-row">
+      <button class="add-btn" id="add${i}" onclick="addToCart(${i})" ${isCompleted ? "disabled style='opacity:0.5'" : "disabled"}>Add to Cart</button>
+      <button class="buy-btn" id="buy${i}" onclick="buyNow(${i})" ${isCompleted ? "disabled style='opacity:0.5'" : "disabled"}>Buy Now</button>
+    </div>
+  </div>`;
+  gallery.appendChild(div);
+});
+
+// Enable buttons only if selection valid & stock
+function checkSelections(i){
+    const color = document.getElementById("color"+i).value;
+    const storage = document.getElementById("storage"+i).value;
+    const addBtn = document.getElementById("add"+i);
+    const buyBtn = document.getElementById("buy"+i);
+
+    if(color==="" || storage===""){ addBtn.disabled=true; buyBtn.disabled=true; addBtn.style.opacity=0.5; buyBtn.style.opacity=0.5; return; }
+
+    const stockData=JSON.parse(localStorage.getItem("stock")||"{}");
+    const stockCount = stockData[phones[i].name][storage] || 0;
+
+    if(stockCount>0){ addBtn.disabled=false; buyBtn.disabled=false; addBtn.style.opacity=1; buyBtn.style.opacity=1; }
+    else { addBtn.disabled=true; buyBtn.disabled=true; addBtn.style.opacity=0.5; buyBtn.style.opacity=0.5; }
+}
+
+// Add to cart per user
+function addToCart(i){
+    const color = document.getElementById('color'+i).value;
+    const storage = document.getElementById('storage'+i).value;
+    if(!color || !storage){ alert('Select color and storage'); return; }
+
+    const stockData=JSON.parse(localStorage.getItem("stock")||"{}");
+    if(stockData[phones[i].name][storage]<=0){ alert('No stock'); return; }
+
+    const userCart = JSON.parse(localStorage.getItem("cart_" + userKey)||'[]');
+    userCart.push({...phones[i], color, storage, user: userKey});
+    localStorage.setItem("cart_" + userKey, JSON.stringify(userCart));
+    alert(phones[i].name + " added to cart");
+}
+
+// Buy now per user
+function buyNow(i){
+    const color = document.getElementById('color'+i).value;
+    const storage = document.getElementById('storage'+i).value;
+    if(!color || !storage){ alert('Select color and storage'); return; }
+
+    const checkoutItem = {...phones[i], color, storage, user: userKey};
+    localStorage.setItem('checkoutItem_' + userKey, JSON.stringify(checkoutItem));
+    window.location.href='checkout.html';
+}
+
+// Checkout confirmation (call this on checkout page)
+function confirmCheckout() {
+    const checkoutItem = JSON.parse(localStorage.getItem('checkoutItem_' + userKey));
+    if(!checkoutItem){ alert("No item to checkout!"); return; }
+
+    let progressOrders = JSON.parse(localStorage.getItem("orderProgress_" + userKey) || "[]");
+    checkoutItem.status = "Pending";
+    checkoutItem.date = new Date().toLocaleString();
+    progressOrders.push(checkoutItem);
+    localStorage.setItem("orderProgress_" + userKey, JSON.stringify(progressOrders));
+
+    const stockData = JSON.parse(localStorage.getItem("stock")||"{}");
+    stockData[checkoutItem.name][checkoutItem.storage]--;
+    localStorage.setItem("stock", JSON.stringify(stockData));
+
+    localStorage.removeItem('checkoutItem_' + userKey);
+
+    alert("Checkout successful! Your order is now in progress.");
+    window.location.href = 'store.html';
+}
+
+// Modal & settings functions
+const settingsModal=document.getElementById("settingsModal");
+function openSettings(){settingsModal.style.display='flex';}
+function closeSettings(){settingsModal.style.display='none'; document.getElementById("mainSettingsButtons").style.display="block"; document.getElementById("changePasswordSection").style.display="none"; document.getElementById("ordersSection").style.display="none";}
+function showChangePassword(){document.getElementById("mainSettingsButtons").style.display="none";document.getElementById("changePasswordSection").style.display="block";}
+function closeMainSettings(){document.getElementById("mainSettingsButtons").style.display="block";document.getElementById("changePasswordSection").style.display="none";}
+function logout(){sessionStorage.removeItem("loggedInUser");window.location.href="index.html";}
+
+// Orders view
+function viewOrderHistory() { showOrders("Order History", getUserOrders('orderHistory_' + userKey), false); }
+function viewOrderProgress() { showOrders("Order Progress", getUserOrders('orderProgress_' + userKey), false); } // No action button
+function getUserOrders(key) { return JSON.parse(localStorage.getItem(key) || "[]"); }
+function showOrders(title, orders, canComplete) {
+    document.getElementById("mainSettingsButtons").style.display="none";
+    document.getElementById("ordersSection").style.display="block";
+    document.getElementById("ordersTitle").innerText=title;
+    const tbody=document.getElementById("ordersBody");
+    tbody.innerHTML="";
+    if(orders.length===0){tbody.innerHTML='<tr><td colspan="11">No orders yet.</td></tr>'; return;}
+    orders.forEach((o,i)=>{
+        tbody.innerHTML+=`<tr>
+          <td>${o.name}</td><td>$${o.price}</td><td>${o.color||''}</td><td>${o.storage||''}</td>
+          <td>${o.customer||o.name||''}</td><td>${o.phone||''}</td><td>${o.address||''}</td>
+          <td>${o.payment||''}</td><td>${o.date||''}</td><td>${o.status||'Pending'}</td>
+          <td></td>
+        </tr>`;
+    });
+}
+
+// Admin mark complete
+function markOrderCompleted(index){
+    let progress=JSON.parse(localStorage.getItem("orderProgress_" + userKey)||"[]");
+    if(index>=progress.length) return;
+    let order = progress[index]; order.status="Completed";
+    progress.splice(index,1);
+    localStorage.setItem("orderProgress_" + userKey,JSON.stringify(progress));
+    let history=JSON.parse(localStorage.getItem("orderHistory_" + userKey)||"[]");
+    history.push(order); localStorage.setItem("orderHistory_" + userKey,JSON.stringify(history));
+    showOrders("Order Progress", JSON.parse(localStorage.getItem("orderProgress_" + userKey)||"[]"), false);
+    location.reload(); 
+}
+
+// Change password
+const oldInput=document.getElementById("oldPass"); const newInput=document.getElementById("newPass"); const changeBtn=document.getElementById("changePassBtn");
+oldInput.addEventListener("input", toggleChangeBtn); newInput.addEventListener("input", toggleChangeBtn);
+function toggleChangeBtn(){ if(oldInput.value.trim() && newInput.value.trim()){ changeBtn.disabled=false; changeBtn.style.opacity=1; } else{ changeBtn.disabled=true; changeBtn.style.opacity=0.5; } }
+function changePassword(){
+    const oldPass=oldInput.value.trim(); const newPass=newInput.value.trim();
+    if(!oldPass || !newPass){ alert("Please fill both fields."); return; }
+    let users = JSON.parse(localStorage.getItem("users") || "[]");
+    const idx = users.findIndex(u => u.email===userLoggedIn.email || u.name===userLoggedIn.name);
+    if(idx===-1){ alert("User not found!"); return; }
+    if(users[idx].password !== oldPass){ alert("Old password incorrect!"); return; }
+    users[idx].password = newPass;
+    localStorage.setItem("users",JSON.stringify(users));
+    alert("Password changed successfully!"); closeSettings();
+}
+</script>
+</body>
+</html>

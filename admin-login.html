@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Admin Login</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;700&display=swap" rel="stylesheet">
+  <style>
+    body {
+      margin: 0;
+      font-family: Poppins, sans-serif;
+      background: url("gg.jpg") no-repeat center center fixed;
+      background-size: cover;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+    }
+    .register-box {
+      background: rgba(255, 255, 255, 0.85);
+      padding: 40px;
+      border-radius: 15px;
+      width: 400px;
+      text-align: center;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+    }
+    h1 { color: rgb(20, 83, 220); margin-bottom: 20px; }
+    input { width: 100%; padding: 12px; margin: 10px 0; border: 1px solid #ccc; border-radius: 8px; font-size: 15px; }
+    button { width: 100%; padding: 14px; background: rgb(20, 83, 220); color: white; border: none; border-radius: 8px; font-size: 16px; font-weight: bold; cursor: pointer; transition: 0.3s; }
+    button:hover { opacity: 0.9; }
+    .note { margin-top: 12px; color: #666; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <div class="register-box">
+    <h1>Admin Login</h1>
+    <form id="adminForm">
+      <input id="adminPass" type="password" placeholder="Enter admin password" required />
+      <button type="submit">Enter</button>
+    </form>
+    <div class="note">Only users with the admin password can proceed.</div>
+  </div>
+
+  <script>
+    // Initialize admin password if not set
+    if (!localStorage.getItem('adminPassword')) localStorage.setItem('adminPassword', 'admin1');
+
+    document.getElementById('adminForm').addEventListener('submit', function(e){
+      e.preventDefault();
+      const val = document.getElementById('adminPass').value;
+      const savedPass = localStorage.getItem('adminPassword');
+
+      if (val === savedPass) {
+        sessionStorage.setItem('adminLoggedIn','1');
+        window.location.href = 'admin.html';
+      } else {
+        alert('Wrong password');
+      }
+    });
+  </script>
+</body>
+</html>

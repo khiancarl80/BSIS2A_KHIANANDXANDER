@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cart - JB Gadget Shop</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.1/css/all.min.css">
+<style>
+body{margin:0;font-family:Poppins,sans-serif;background:url('gg.jpg') no-repeat center center fixed;background-size:cover;}
+.navbar{background:linear-gradient(90deg,rgb(20,83,220),rgb(0,60,160));padding:15px 30px;display:flex;justify-content:space-between;align-items:center;}
+.logo{font-size:32px;font-weight:700;color:white;}
+.nav-right{display:flex;gap:20px;}
+.back-btn,.checkout-btn{background:none;border:none;font-size:26px;color:white;cursor:pointer;}
+.cart-wrapper{width:95%;max-width:800px;margin:40px auto;}
+.cart-container{background:rgba(255,255,255,0.95);padding:20px;border-radius:12px;box-shadow:0 8px 20px rgba(0,0,0,0.2);}
+.cart-item{display:flex;align-items:center;gap:15px;margin-bottom:20px;border-bottom:1px solid #ddd;padding-bottom:15px;}
+.cart-item img{width:100px;height:100px;object-fit:contain;background:#f5f5f5;border-radius:10px;}
+.cart-item-info{flex:1;}
+.cart-item-info h4{margin:0;color:rgb(20,83,220);}
+.cart-item-info p{margin:3px 0;font-size:14px;}
+.btn-remove{background:red;color:white;border:none;padding:6px 12px;border-radius:6px;cursor:pointer;}
+.checkout-btn-main{background:rgb(20,83,220);color:white;border:none;padding:12px 20px;border-radius:10px;font-weight:bold;cursor:pointer;margin-top:20px;width:100%;font-size:16px;}
+#checkoutModal{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,0.45);z-index:9999;}
+#checkoutModal .card{background:#fff;padding:20px;border-radius:12px;width:90%;max-width:400px;text-align:center;box-shadow:0 12px 36px rgba(0,0,0,0.18);}
+#checkoutModal .card h3{color:rgb(20,83,220);margin-bottom:15px;}
+#checkoutModal .card button{margin-top:15px;padding:10px 20px;border:none;background:rgb(20,83,220);color:white;border-radius:8px;font-weight:700;cursor:pointer;}
+.radio-select{margin-right:10px;}
+</style>
+</head>
+<body>
+
+<nav class="navbar">
+  <div class="logo">JB Gadget Shop</div>
+  <div class="nav-right">
+    <button class="back-btn" onclick="window.history.back()"><i class="fas fa-arrow-left"></i></button>
+  </div>
+</nav>
+
+<div class="cart-wrapper">
+  <div class="cart-container" id="cartContainer"></div>
+  <button class="checkout-btn-main" onclick="proceedCheckout()">Proceed to Checkout</button>
+</div>
+
+<div id="checkoutModal">
+  <div class="card">
+    <h3>Proceed to payment</h3>
+    <button onclick="closeCheckoutModal()">OK</button>
+  </div>
+</div>
+
+<script>
+// Logged-in user
+const user = JSON.parse(sessionStorage.getItem('loggedInUser'));
+if(!user){ alert('Please log in'); window.location.href='login.html'; }
+const userKey = user.email || user.name;
+
+// Load user cart & stock
+let cart = JSON.parse(localStorage.getItem('cart_' + userKey) || '[]');
+let stock = JSON.parse(localStorage.getItem('stock') || '{}');
+const cartContainer = document.getElementById('cartContainer');
+
+// Render cart items
+function renderCart(){
+  cartContainer.innerHTML = '';
+  if(cart.length === 0){ 
+    cartContainer.innerHTML='<p style="text-align:center;font-weight:bold;">No items in cart.</p>'; 
+    return;
+  }
+
+  cart.forEach((item,index)=>{
+    const sKey = item.storage.split(' ')[0];
+    const isOut = !stock[item.name] || stock[item.name][sKey] <= 0;
+
+    const div = document.createElement('div'); div.className='cart-item';
+    div.innerHTML = `
+      <input type="radio" name="checkoutSelect" class="radio-select" value="${index}" ${isOut?'disabled':''}>
+      <img src="${item.image}" alt="${item.name}">
+      <div class="cart-item-info">
+        <h4>${item.name}</h4>
+        <p>Color: ${item.color}</p>
+        <p>Storage: ${item.storage} (${stock[item.name] && stock[item.name][sKey]!==undefined ? stock[item.name][sKey] : 0} left)</p>
+        <p>Price: $${item.price}</p>
+        ${isOut?'<p style="color:red;font-weight:bold;">Out of stock!</p>':''}
+      </div>
+      <button class="btn-remove" onclick="removeItem(${index})">Remove</button>
+    `;
+    cartContainer.appendChild(div);
+  });
+}
+
+// Remove from cart
+function removeItem(i){
+  cart.splice(i,1);
+  localStorage.setItem('cart_' + userKey, JSON.stringify(cart));
+  renderCart();
+}
+
+// Checkout
+function proceedCheckout(){
+  const selectedRadio = document.querySelector('input[name="checkoutSelect"]:checked');
+  if(!selectedRadio){ alert('Select an item to checkout'); return; }
+
+  const selectedIndex = parseInt(selectedRadio.value);
+  const item = cart[selectedIndex];
+  const sKey = item.storage.split(' ')[0];
+  if(!stock[item.name] || stock[item.name][sKey]<=0){ alert('Item out of stock'); return; }
+
+  localStorage.setItem('checkoutItem_' + userKey, JSON.stringify(item));
+
+  cart.splice(selectedIndex,1);
+  localStorage.setItem('cart_' + userKey, JSON.stringify(cart));
+
+  document.getElementById('checkoutModal').style.display='flex';
+}
+
+function closeCheckoutModal(){
+  document.getElementById('checkoutModal').style.display='none';
+  window.location.href='checkout.html';
+}
+
+renderCart();
+</script>
+</body>
+</html>
